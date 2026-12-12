@@ -121,6 +121,30 @@
     "TEAM MEMBERS"
    ],
    "choice": true
+  },
+  {
+   "id": "op10",
+   "title": "EPU PNEUMATIC SERVICING",
+   "segs": [
+    "EPU PNEUMATIC SERVICING CARRIED OUT \nI.A.W SN1F-16CJ-2-12JG-00-1 \nTEAM MEMBERS:",
+    " "
+   ],
+   "labels": [
+    "TEAM MEMBERS"
+   ],
+   "choice": false
+  },
+  {
+   "id": "op11",
+   "title": "FLCS PNEUMATIC SERVICING",
+   "segs": [
+    "FLIGHT CONTROL ACCUMULATOR PNEUMATIC SERVICING CARRIED OUT \nI.A.W SN1F-16CJ-2-12JG-00-1 \nTEAM MEMBERS:",
+    " "
+   ],
+   "labels": [
+    "TEAM MEMBERS"
+   ],
+   "choice": false
   }
  ],
  "jobs": [

@@ -14,12 +14,13 @@ List<String> _list(dynamic v, int n) {
   return out;
 }
 
+/// One pre-written wording from the template's appendix (an operation, a job or a misc entry).
 class Tpl {
   final String id;
   final String title;
   final String short;
   final bool side;
-  final bool choice; 
+  final bool choice; // asks Installed / Removed
   final List<String> segs;
   final List<String> labels;
 
@@ -43,6 +44,16 @@ class Tpl {
         labels: List<String>.from(j['labels'] as List),
       );
 
+  /// Short job name for the entries list and the file name, e.g. "ATP REMOVAL".
+  String shortFor(String pick) {
+    if (choice && pick.isNotEmpty) {
+      return short.replaceAll('INSTALLATION/REMOVAL', pick == 'REMOVED' ? 'REMOVAL' : 'INSTALLATION');
+    }
+    return short;
+  }
+
+  /// Builds the text that goes into the Excel cell: the fixed wording with
+  /// each typed value placed after its label.
   String render(List<String> values, {String sideChoice = '', String choice = ''}) {
     final b = StringBuffer();
     for (var i = 0; i < segs.length; i++) {
@@ -59,6 +70,7 @@ class Tpl {
       t = t.replaceAll('LH/RH', sideChoice);
     }
     if (choice.isNotEmpty) {
+      // Every "installed/removed" style phrase in the wording becomes the chosen one.
       final noun = choice == 'REMOVED' ? 'REMOVAL' : 'INSTALLATION';
       t = t
           .replaceAll(
@@ -142,7 +154,7 @@ class JobEntry {
   String open;
   String close;
   String side;
-  String choice;
+  String choice; // INSTALLED or REMOVED (tanks, ATP, CFT)
 
   JobEntry(
       {this.tplId = '',
@@ -202,11 +214,46 @@ class Servicing {
 
   bool get isOthers => type.toUpperCase().startsWith('OTHERS');
 
+  bool get isRefuel => type.trim().toUpperCase().startsWith('REFUEL');
+
+  /// NOSE, LH and RH (tire pressures) are only checked on a BF or a WAI.
+  bool get showTires {
+    final t = type.trim().toUpperCase();
+    return t == 'BF' || t == 'WAI';
+  }
+
+  /// For refuelling/defuelling: compares TOTAL with SVC in each fuel box.
+  /// Total equal to or more than SVC in any box = REFUELING, otherwise a lower total = DEFUELING.
+  /// Nothing comparable entered yet = the combined label.
+  String get refuelWord {
+    var refuel = false;
+    var defuel = false;
+    for (var i = 0; i < 5; i++) {
+      final svc = double.tryParse(fuelSvc[i].trim());
+      final tot = double.tryParse(fuelTot[i].trim());
+      if (svc == null || tot == null) {
+        continue;
+      }
+      if (tot >= svc) {
+        refuel = true;
+      } else {
+        defuel = true;
+      }
+    }
+    if (refuel) return 'REFUELING';
+    if (defuel) return 'DEFUELING';
+    return 'REFUELING / DEFUELING';
+  }
+
+  /// The type as shown in the entries list, the file name and the sheet.
+  String get typeLabel => isRefuel ? refuelWord : type.trim();
+
+  /// Short name used in the file name.
   String get shortName {
     if (isOthers) {
       return specify.trim().isNotEmpty ? specify.trim() : 'OTHERS';
     }
-    return type.trim();
+    return typeLabel;
   }
 
   Map<String, dynamic> toJson() => {
@@ -281,6 +328,7 @@ class Jet {
     return jet;
   }
 
+  /// Short job names for the file name, e.g. "NOSE TIRE CHANGE".
   List<String> get jobNames {
     final out = <String>[];
     for (final e in jobs) {
@@ -288,18 +336,16 @@ class Jet {
       if (t == null || t.short.isEmpty) {
         continue;
       }
-      var n = t.short;
+      var n = t.shortFor(e.choice);
       if (t.side) {
         n = e.side.isEmpty ? 'MAIN TIRE CHANGE' : '${e.side} TIRE CHANGE';
-      }
-      if (t.choice && e.choice.isNotEmpty) {
-        n = n.replaceAll('INSTALLATION/REMOVAL', e.choice == 'REMOVED' ? 'REMOVAL' : 'INSTALLATION');
       }
       out.add(n);
     }
     return out;
   }
 
+  /// File name in the form "221225 - 696 BF, NOSE TIRE CHANGE.xlsx".
   String get fileName {
     final parts = <String>[];
     for (final s in servicings) {

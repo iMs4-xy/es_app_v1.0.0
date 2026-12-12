@@ -23,6 +23,7 @@ Future<bool> confirmDelete(BuildContext context, String what) async {
 const TextStyle _bodyStyle = TextStyle(fontFamily: kBody, fontSize: 17, color: Color(0xFF33413B), height: 1.35);
 const TextStyle _condStyle = TextStyle(fontFamily: kCond, fontWeight: FontWeight.w700, fontSize: 19, letterSpacing: 0.8, color: kInk);
 
+/// Two chips: INSTALLED / REMOVED.
 Widget choiceChips(String current, ValueChanged<String> onPick) {
   return Wrap(
     spacing: 8,
@@ -43,6 +44,8 @@ Widget choiceChips(String current, ValueChanged<String> onPick) {
         .toList(),
   );
 }
+
+// ---------------------------------------------------------------- first launch
 
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
@@ -76,6 +79,8 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 }
 
+// ---------------------------------------------------------------- settings
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
   @override
@@ -106,6 +111,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
+
+// ---------------------------------------------------------------- home
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -170,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// ---------------------------------------------------------------- one jet's file
 
 class JetScreen extends StatefulWidget {
   final Jet jet;
@@ -237,7 +245,7 @@ class _JetScreenState extends State<JetScreen> {
     final t = Templates.find(e.tplId);
     if (t == null) return 'New job';
     if (t.side) return e.side.isEmpty ? 'MAIN TIRE CHANGE' : '${e.side} TIRE CHANGE';
-    if (t.choice && e.choice.isNotEmpty) return '${t.title} \u00b7 ${e.choice}';
+    if (t.choice && e.choice.isNotEmpty) return t.shortFor(e.choice);
     return t.title;
   }
 
@@ -322,6 +330,7 @@ class _JetScreenState extends State<JetScreen> {
   }
 }
 
+// ---------------------------------------------------------------- servicing form
 
 class ServicingScreen extends StatefulWidget {
   final Servicing servicing;
@@ -359,6 +368,7 @@ class _ServicingScreenState extends State<ServicingScreen> {
     return n;
   }
 
+  /// Section bar: white when nothing in it is filled, blue once any box is filled.
   Widget _bar(String title, int filled, int total, bool open, VoidCallback onTap) {
     final active = filled > 0;
     final fg = active ? Colors.white : kNavy;
@@ -417,6 +427,7 @@ class _ServicingScreenState extends State<ServicingScreen> {
     );
   }
 
+  /// One collapsible section: a bar and, when open, a header row plus one row per item.
   List<Widget> _section({
     required String key,
     required String title,
@@ -557,10 +568,9 @@ class _ServicingScreenState extends State<ServicingScreen> {
     const fuelNames = ['INT', 'LH WT', 'RH WT', 'CL', 'CFT'];
     const oilNames = ['ENG OIL', 'NOSE', 'LH', 'RH', 'H70', 'LOX'];
     const hrNames = ['AFH', 'EFT', 'JFS', 'LANDING', 'ARREST'];
-    final refuel = s.type.trim().toUpperCase().startsWith('REFUEL');
-    final isBf = s.type.trim().toUpperCase() == 'BF';
-    // NOSE, LH and RH are only checked on a BF.
-    final oilIdx = isBf ? [0, 1, 2, 3, 4, 5] : [0, 4, 5];
+    final refuel = s.isRefuel;
+    // NOSE, LH and RH are only checked on a BF or a WAI.
+    final oilIdx = s.showTires ? [0, 1, 2, 3, 4, 5] : [0, 4, 5];
     return PageShell(
       title: 'Servicing',
       sub: 'Edit servicing',
@@ -591,6 +601,9 @@ class _ServicingScreenState extends State<ServicingScreen> {
                   ))
               .toList(),
         ),
+        if (refuel)
+          Text('Worked out from the fuel boxes: ${s.refuelWord}',
+              style: const TextStyle(fontFamily: kBody, fontSize: 14, color: Color(0xFF4B5D55))),
         if (s.isOthers)
           ColorField(label: 'Specify', value: s.specify, onChanged: (v) {
             s.specify = v;
@@ -683,6 +696,8 @@ class _ServicingScreenState extends State<ServicingScreen> {
     );
   }
 }
+
+// ---------------------------------------------------------------- job form
 
 class JobScreen extends StatefulWidget {
   final JobEntry job;
