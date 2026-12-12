@@ -20,6 +20,7 @@ class Tpl {
   final String title;
   final String short;
   final bool side;
+  final bool choice; // asks Installed / Removed
   final List<String> segs;
   final List<String> labels;
 
@@ -30,6 +31,7 @@ class Tpl {
     required this.side,
     required this.segs,
     required this.labels,
+    this.choice = false,
   });
 
   factory Tpl.fromJson(Map<String, dynamic> j) => Tpl(
@@ -37,13 +39,14 @@ class Tpl {
         title: j['title'] as String,
         short: (j['short'] ?? '') as String,
         side: (j['side'] ?? false) as bool,
+        choice: (j['choice'] ?? false) as bool,
         segs: List<String>.from(j['segs'] as List),
         labels: List<String>.from(j['labels'] as List),
       );
 
   /// Builds the text that goes into the Excel cell: the fixed wording with
   /// each typed value placed after its label.
-  String render(List<String> values, {String sideChoice = ''}) {
+  String render(List<String> values, {String sideChoice = '', String choice = ''}) {
     final b = StringBuffer();
     for (var i = 0; i < segs.length; i++) {
       b.write(segs[i]);
@@ -57,6 +60,19 @@ class Tpl {
     var t = b.toString().trimLeft();
     if (sideChoice.isNotEmpty) {
       t = t.replaceAll('LH/RH', sideChoice);
+    }
+    if (choice.isNotEmpty) {
+      // Every "installed/removed" style phrase in the wording becomes the chosen one.
+      final noun = choice == 'REMOVED' ? 'REMOVAL' : 'INSTALLATION';
+      t = t
+          .replaceAll(
+              RegExp(r'INSTALLED\s*(/|AND|&)\s*REMOVED|REMOVED\s*(/|AND|&)\s*INSTALLED|INSTALL\s*(/|AND|&)\s*REMOVED?|REMOVE\s*(/|AND|&)\s*INSTALLED?',
+                  caseSensitive: false),
+              choice)
+          .replaceAll(
+              RegExp(r'INSTALLATION\s*(/|AND|&)\s*REMOVAL|REMOVAL\s*(/|AND|&)\s*INSTALLATION', caseSensitive: false),
+              noun)
+          .replaceAll(RegExp(r'^(INSTALLATION|REMOVAL)[ \t]*$', multiLine: true), noun);
     }
     return t;
   }
@@ -108,17 +124,19 @@ class OpEntry {
   List<String> values;
   String open;
   String close;
+  String choice; // INSTALLED or REMOVED (LOX only)
 
-  OpEntry({this.tplId = '', List<String>? values, this.open = '', this.close = ''})
+  OpEntry({this.tplId = '', List<String>? values, this.open = '', this.close = '', this.choice = ''})
       : values = values ?? [];
 
-  Map<String, dynamic> toJson() => {'t': tplId, 'v': values, 'o': open, 'c': close};
+  Map<String, dynamic> toJson() => {'t': tplId, 'v': values, 'o': open, 'c': close, 'x': choice};
 
   factory OpEntry.fromJson(Map<String, dynamic> j) => OpEntry(
         tplId: (j['t'] ?? '') as String,
         values: _list(j['v'], 0),
         open: (j['o'] ?? '') as String,
         close: (j['c'] ?? '') as String,
+        choice: (j['x'] ?? '') as String,
       );
 }
 
@@ -128,14 +146,21 @@ class JobEntry {
   String open;
   String close;
   String side;
+  String choice; // INSTALLED or REMOVED (tanks, ATP, CFT)
 
-  JobEntry({this.tplId = '', List<String>? values, this.open = '', this.close = '', this.side = ''})
+  JobEntry(
+      {this.tplId = '',
+      List<String>? values,
+      this.open = '',
+      this.close = '',
+      this.side = '',
+      this.choice = ''})
       : values = values ?? [];
 
   bool get isMisc => tplId.startsWith('misc');
 
   Map<String, dynamic> toJson() =>
-      {'t': tplId, 'v': values, 'o': open, 'c': close, 's': side};
+      {'t': tplId, 'v': values, 'o': open, 'c': close, 's': side, 'x': choice};
 
   factory JobEntry.fromJson(Map<String, dynamic> j) => JobEntry(
         tplId: (j['t'] ?? '') as String,
@@ -143,6 +168,7 @@ class JobEntry {
         open: (j['o'] ?? '') as String,
         close: (j['c'] ?? '') as String,
         side: (j['s'] ?? '') as String,
+        choice: (j['x'] ?? '') as String,
       );
 }
 
@@ -271,6 +297,9 @@ class Jet {
       var n = t.short;
       if (t.side) {
         n = e.side.isEmpty ? 'MAIN TIRE CHANGE' : '${e.side} TIRE CHANGE';
+      }
+      if (t.choice && e.choice.isNotEmpty) {
+        n = n.replaceAll('INSTALLATION/REMOVAL', e.choice == 'REMOVED' ? 'REMOVAL' : 'INSTALLATION');
       }
       out.add(n);
     }

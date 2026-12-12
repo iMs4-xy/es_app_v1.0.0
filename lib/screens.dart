@@ -23,6 +23,28 @@ Future<bool> confirmDelete(BuildContext context, String what) async {
 const TextStyle _bodyStyle = TextStyle(fontFamily: kBody, fontSize: 17, color: Color(0xFF33413B), height: 1.35);
 const TextStyle _condStyle = TextStyle(fontFamily: kCond, fontWeight: FontWeight.w700, fontSize: 19, letterSpacing: 0.8, color: kInk);
 
+/// Two chips: INSTALLED / REMOVED.
+Widget choiceChips(String current, ValueChanged<String> onPick) {
+  return Wrap(
+    spacing: 8,
+    children: ['INSTALLED', 'REMOVED']
+        .map((x) => ChoiceChip(
+              label: Text(x,
+                  style: TextStyle(
+                      fontFamily: kBody,
+                      fontWeight: FontWeight.w700,
+                      color: current == x ? Colors.white : kInk)),
+              selected: current == x,
+              checkmarkColor: Colors.white,
+              selectedColor: kBlue,
+              backgroundColor: kEmpty,
+              side: BorderSide(color: current == x ? kBlue : kEmptyBorder),
+              onSelected: (_) => onPick(x),
+            ))
+        .toList(),
+  );
+}
+
 // ---------------------------------------------------------------- first launch
 
 class SetupScreen extends StatefulWidget {
@@ -45,7 +67,7 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget build(BuildContext context) {
     return PageShell(
       title: 'Welcome',
-      sub: 'First time only',
+      sub: 'Step 1 of 1',
       children: [
         const Text('Tell the app who you are once. It fills this into every form for you, and you can change it later in Settings.',
             style: _bodyStyle),
@@ -109,8 +131,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = Store.instance;
     return PageShell(
       title: 'FLC ES',
-      sub: 'Flight line crew chief',
+      sub: 'Flight line crew',
       tall: true,
+      footer: BigButton(
+        text: 'Settings',
+        kind: 2,
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+          if (mounted) setState(() {});
+        },
+      ),
       children: [
         Text(s.who.isEmpty ? 'Welcome.' : 'Welcome back, ${s.who}.', style: _bodyStyle),
         SizedBox(
@@ -142,14 +172,6 @@ class _HomeScreenState extends State<HomeScreen> {
               if (mounted) setState(() {});
             },
           ),
-        BigButton(
-          text: 'Settings',
-          kind: 2,
-          onTap: () async {
-            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-            if (mounted) setState(() {});
-          },
-        ),
       ],
     );
   }
@@ -223,6 +245,7 @@ class _JetScreenState extends State<JetScreen> {
     final t = Templates.find(e.tplId);
     if (t == null) return 'New job';
     if (t.side) return e.side.isEmpty ? 'MAIN TIRE CHANGE' : '${e.side} TIRE CHANGE';
+    if (t.choice && e.choice.isNotEmpty) return '${t.title} \u00b7 ${e.choice}';
     return t.title;
   }
 
@@ -319,33 +342,125 @@ class ServicingScreen extends StatefulWidget {
 class _ServicingScreenState extends State<ServicingScreen> {
   Servicing get s => widget.servicing;
 
+  // All sections start open.
+  bool openFuel = true;
+  bool openOil = true;
+  bool openHours = true;
+
   void _p() => Store.instance.persist();
 
-  Widget _pair(String title, List<String> a, List<String> b, int i,
-      {String l1 = 'SVC', String l2 = 'TOTAL'}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: _condStyle),
-        const SizedBox(height: 6),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-                child: ColorField(label: l1, kind: FieldKind.number, value: a[i], onChanged: (v) {
-              a[i] = v;
-              _p();
-            })),
-            const SizedBox(width: 10),
-            Expanded(
-                child: ColorField(label: l2, kind: FieldKind.number, value: b[i], onChanged: (v) {
-              b[i] = v;
-              _p();
-            })),
-          ],
+  void _edited() {
+    setState(() {});
+    _p();
+  }
+
+  static const TextStyle _rowName =
+      TextStyle(fontFamily: kCond, fontWeight: FontWeight.w700, fontSize: 17, letterSpacing: 0.6, color: kInk);
+  static const TextStyle _colLabel = TextStyle(
+      fontFamily: kBody, fontWeight: FontWeight.w600, fontSize: 11, letterSpacing: 0.8, color: Color(0xFF4B5D55));
+
+  int _filled(List<String> a, List<String> b, List<int> idx) {
+    var n = 0;
+    for (final i in idx) {
+      if (a[i].trim().isNotEmpty) n++;
+      if (b[i].trim().isNotEmpty) n++;
+    }
+    return n;
+  }
+
+  /// Section bar: white when nothing in it is filled, blue once any box is filled.
+  Widget _bar(String title, int filled, int total, bool open, VoidCallback onTap) {
+    final active = filled > 0;
+    final fg = active ? Colors.white : kNavy;
+    return Material(
+      color: active ? kBlue : Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(title.toUpperCase(),
+                    style: TextStyle(
+                        fontFamily: kCond, fontWeight: FontWeight.w700, fontSize: 17, letterSpacing: 1.4, color: fg)),
+              ),
+              Text('$filled / $total filled',
+                  style: TextStyle(fontFamily: kBody, fontWeight: FontWeight.w600, fontSize: 14, color: fg)),
+              const SizedBox(width: 6),
+              Icon(open ? Icons.expand_less : Icons.expand_more, color: fg),
+            ],
+          ),
         ),
-      ],
+      ),
     );
+  }
+
+  Widget _row(String key, String name, List<String> a, List<String> b, int i) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          SizedBox(width: 84, child: Text(name, style: _rowName)),
+          Expanded(
+              child: MiniField(
+                  key: ValueKey('$key-$i-a'),
+                  value: a[i],
+                  onChanged: (v) {
+                    a[i] = v;
+                    _edited();
+                  })),
+          const SizedBox(width: 8),
+          Expanded(
+              child: MiniField(
+                  key: ValueKey('$key-$i-b'),
+                  value: b[i],
+                  onChanged: (v) {
+                    b[i] = v;
+                    _edited();
+                  })),
+        ],
+      ),
+    );
+  }
+
+  /// One collapsible section: a bar and, when open, a header row plus one row per item.
+  List<Widget> _section({
+    required String key,
+    required String title,
+    required List<String> names,
+    required List<int> idx,
+    required List<String> a,
+    required List<String> b,
+    required String l1,
+    required String l2,
+    required bool open,
+    required VoidCallback toggle,
+  }) {
+    return [
+      _bar(title, _filled(a, b, idx), idx.length * 2, open, toggle),
+      if (open)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const SizedBox(width: 84),
+                  Expanded(child: Text(l1, style: _colLabel)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(l2, style: _colLabel)),
+                ],
+              ),
+              for (final i in idx) _row(key, names[i], a, b, i),
+            ],
+          ),
+        ),
+    ];
   }
 
   Widget _opCard(OpEntry op, int n) {
@@ -353,7 +468,7 @@ class _ServicingScreenState extends State<ServicingScreen> {
     final fields = <Widget>[];
     if (t != null) {
       for (var i = 0; i < t.labels.length; i++) {
-        fields.add(const SizedBox(height: 12));
+        fields.add(const SizedBox(height: 10));
         fields.add(ColorField(
           key: ValueKey('${op.hashCode}-${t.id}-$i'),
           label: t.labels[i],
@@ -370,7 +485,7 @@ class _ServicingScreenState extends State<ServicingScreen> {
     }
     return Container(
       key: ObjectKey(op),
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,17 +519,26 @@ class _ServicingScreenState extends State<ServicingScreen> {
                 if (nt == null) return;
                 setState(() {
                   op.tplId = id;
+                  op.choice = '';
                   op.values = List<String>.generate(nt.labels.length, (_) => '');
                 });
                 _p();
               },
             ),
           ),
+          if (t != null && t.choice)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, right: 8),
+              child: choiceChips(op.choice, (v) {
+                setState(() => op.choice = v);
+                _p();
+              }),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Column(children: fields),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Row(
@@ -444,16 +568,21 @@ class _ServicingScreenState extends State<ServicingScreen> {
     const fuelNames = ['INT', 'LH WT', 'RH WT', 'CL', 'CFT'];
     const oilNames = ['ENG OIL', 'NOSE', 'LH', 'RH', 'H70', 'LOX'];
     const hrNames = ['AFH', 'EFT', 'JFS', 'LANDING', 'ARREST'];
+    final refuel = s.type.trim().toUpperCase().startsWith('REFUEL');
+    final isBf = s.type.trim().toUpperCase() == 'BF';
+    // NOSE, LH and RH are only checked on a BF.
+    final oilIdx = isBf ? [0, 1, 2, 3, 4, 5] : [0, 4, 5];
     return PageShell(
       title: 'Servicing',
       sub: 'Edit servicing',
+      gap: 8,
       onBack: () => Navigator.of(context).pop(),
       children: [
         const Text('SERVICING TYPE',
             style: TextStyle(fontFamily: kBody, fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.9, color: Color(0xFF4B5D55))),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 6,
           children: Templates.servicingTypes
               .map((t) => ChoiceChip(
                     label: Text(t,
@@ -465,6 +594,7 @@ class _ServicingScreenState extends State<ServicingScreen> {
                     checkmarkColor: Colors.white,
                     selectedColor: kBlue,
                     backgroundColor: kEmpty,
+                    side: BorderSide(color: s.type == t ? kBlue : kEmptyBorder),
                     onSelected: (_) {
                       setState(() => s.type = t);
                       _p();
@@ -509,12 +639,44 @@ class _ServicingScreenState extends State<ServicingScreen> {
             })),
           ],
         ),
-        const SectionLabel('Fuel'),
-        for (var i = 0; i < 5; i++) _pair(fuelNames[i], s.fuelSvc, s.fuelTot, i),
-        const SectionLabel('Oil / misc'),
-        for (var i = 0; i < 6; i++) _pair(oilNames[i], s.oilSvc, s.oilTot, i),
-        const SectionLabel('Hours and landings'),
-        for (var i = 0; i < 5; i++) _pair(hrNames[i], s.hrsTot, s.hrsDiff, i, l1: 'TOTAL', l2: 'DIFFERENCE'),
+        ..._section(
+          key: 'fuel',
+          title: 'Fuel',
+          names: fuelNames,
+          idx: const [0, 1, 2, 3, 4],
+          a: s.fuelSvc,
+          b: s.fuelTot,
+          l1: 'SVC',
+          l2: 'TOTAL',
+          open: openFuel,
+          toggle: () => setState(() => openFuel = !openFuel),
+        ),
+        if (!refuel)
+          ..._section(
+            key: 'oil',
+            title: 'Oil / misc',
+            names: oilNames,
+            idx: oilIdx,
+            a: s.oilSvc,
+            b: s.oilTot,
+            l1: 'SVC',
+            l2: 'TOTAL',
+            open: openOil,
+            toggle: () => setState(() => openOil = !openOil),
+          ),
+        if (!refuel)
+          ..._section(
+            key: 'hrs',
+            title: 'Hours and landings',
+            names: hrNames,
+            idx: const [0, 1, 2, 3, 4],
+            a: s.hrsTot,
+            b: s.hrsDiff,
+            l1: 'TOTAL',
+            l2: 'DIFFERENCE',
+            open: openHours,
+            toggle: () => setState(() => openHours = !openHours),
+          ),
         const SectionLabel('Servicings (up to 10)'),
         for (var i = 0; i < s.ops.length; i++) _opCard(s.ops[i], i),
         BigButton(
@@ -593,6 +755,7 @@ class _JobScreenState extends State<JobScreen> {
             setState(() {
               job.tplId = id;
               job.side = '';
+              job.choice = '';
               job.values = List<String>.generate(nt.labels.length, (_) => '');
             });
             _p();
@@ -612,6 +775,7 @@ class _JobScreenState extends State<JobScreen> {
                       checkmarkColor: Colors.white,
                       selectedColor: kBlue,
                       backgroundColor: kEmpty,
+                      side: BorderSide(color: job.side == x ? kBlue : kEmptyBorder),
                       onSelected: (_) {
                         setState(() => job.side = x);
                         _p();
@@ -619,6 +783,11 @@ class _JobScreenState extends State<JobScreen> {
                     ))
                 .toList(),
           ),
+        if (t != null && t.choice)
+          choiceChips(job.choice, (v) {
+            setState(() => job.choice = v);
+            _p();
+          }),
         ...fields,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,

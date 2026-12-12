@@ -9,8 +9,8 @@ const Color kInk = Color(0xFF14201C);
 const Color kBg = Color(0xFFEEF1EA);
 const Color kFilled = Color(0xFFD9F2E0);
 const Color kFilledBorder = Color(0xFF8CCFA0);
-const Color kEmpty = Color(0xFFFBDEDB);
-const Color kEmptyBorder = Color(0xFFE8A29B);
+const Color kEmpty = Colors.white;
+const Color kEmptyBorder = Color(0xFFC9D3CD);
 const String kBody = 'Barlow';
 const String kCond = 'BarlowCondensed';
 
@@ -67,7 +67,7 @@ class AppHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Image.asset('assets/logo.png', height: tall ? 60 : 36, fit: BoxFit.contain),
+          Image.asset('assets/logo.png', height: 36, fit: BoxFit.contain),
         ],
       ),
     );
@@ -81,6 +81,8 @@ class PageShell extends StatelessWidget {
   final bool tall;
   final VoidCallback? onBack;
   final List<Widget> children;
+  final double gap;
+  final Widget? footer; // pinned to the bottom of the screen
 
   const PageShell({
     super.key,
@@ -89,6 +91,8 @@ class PageShell extends StatelessWidget {
     required this.children,
     this.tall = false,
     this.onBack,
+    this.gap = 14,
+    this.footer,
   });
 
   @override
@@ -96,7 +100,7 @@ class PageShell extends StatelessWidget {
     final spaced = <Widget>[];
     for (final c in children) {
       spaced.add(c);
-      spaced.add(const SizedBox(height: 14));
+      spaced.add(SizedBox(height: gap));
     }
     return Scaffold(
       body: Column(
@@ -111,6 +115,17 @@ class PageShell extends StatelessWidget {
               ),
             ),
           ),
+          if (footer != null)
+            SafeArea(
+              top: false,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: footer),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -188,7 +203,7 @@ class _ColorFieldState extends State<ColorField> {
             isDense: true,
             filled: true,
             fillColor: filled ? kFilled : kEmpty,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             enabledBorder: ob(border, 1.5),
             focusedBorder: ob(kNavy, 2),
             border: ob(border, 1.5),
@@ -301,6 +316,59 @@ class EntryCard extends StatelessWidget {
                 IconButton(onPressed: onDelete, icon: const Icon(Icons.delete_outline, color: Color(0xFF8A3B33))),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small label-less box used in the compact rows (white while empty, green once filled).
+class MiniField extends StatefulWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  final FieldKind kind;
+
+  const MiniField({super.key, required this.value, required this.onChanged, this.kind = FieldKind.number});
+
+  @override
+  State<MiniField> createState() => _MiniFieldState();
+}
+
+class _MiniFieldState extends State<MiniField> {
+  late final TextEditingController _c = TextEditingController(text: widget.value);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = _c.text.trim().isNotEmpty;
+    final border = filled ? kFilledBorder : kEmptyBorder;
+    OutlineInputBorder ob(Color c, double w) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c, width: w));
+    return SizedBox(
+      height: 40,
+      child: TextField(
+        controller: _c,
+        keyboardType: widget.kind == FieldKind.number
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
+        style: const TextStyle(fontFamily: kBody, fontWeight: FontWeight.w500, fontSize: 16, color: kInk),
+        onChanged: (v) {
+          widget.onChanged(v);
+          setState(() {});
+        },
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: filled ? kFilled : kEmpty,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          enabledBorder: ob(border, 1.5),
+          focusedBorder: ob(kNavy, 2),
+          border: ob(border, 1.5),
         ),
       ),
     );

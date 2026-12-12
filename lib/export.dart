@@ -90,7 +90,7 @@ Future<Uint8List> buildWorkbook(Jet jet) async {
     final e = flc[i];
     final t = Templates.find(e.tplId);
     if (t != null) {
-      f.put(n, 'C${8 + 20 * k}', t.render(e.values, sideChoice: e.side));
+      f.put(n, 'C${8 + 20 * k}', t.render(e.values, sideChoice: e.side, choice: e.choice));
     }
     f.put(n, 'B${9 + 20 * k}', e.open);
     f.put(n, 'B${10 + 20 * k}', e.close);
@@ -178,18 +178,25 @@ void _fillServicing(_Filler f, int n, Jet jet, Servicing v) {
   f.put(n, 'C7', v.fff);
   f.put(n, 'C8', v.fffEnd);
 
+  final refuel = v.type.trim().toUpperCase().startsWith('REFUEL');
+  final isBf = v.type.trim().toUpperCase() == 'BF';
+
   const fuelCols = ['B', 'C', 'D', 'E', 'F'];
   for (var i = 0; i < 5; i++) {
     f.put(n, '${fuelCols[i]}13', v.fuelSvc[i]);
     f.put(n, '${fuelCols[i]}14', v.fuelTot[i]);
   }
+  // Oil/misc and hours are not used for refuelling/defuelling; NOSE, LH and RH only apply to BF.
   const oilCols = ['B', 'C', 'D', 'E', 'F', 'G'];
-  for (var i = 0; i < 6; i++) {
+  for (var i = 0; i < 6 && !refuel; i++) {
+    if (i >= 1 && i <= 3 && !isBf) {
+      continue;
+    }
     f.put(n, '${oilCols[i]}17', v.oilSvc[i]);
     f.put(n, '${oilCols[i]}18', v.oilTot[i]);
   }
   const hrCols = ['C', 'D', 'E', 'F', 'G'];
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < 5 && !refuel; i++) {
     f.put(n, '${hrCols[i]}24', v.hrsTot[i]);
     f.put(n, '${hrCols[i]}25', v.hrsDiff[i]);
   }
@@ -198,7 +205,7 @@ void _fillServicing(_Filler f, int n, Jet jet, Servicing v) {
     final op = v.ops[k];
     final t = Templates.find(op.tplId);
     if (t != null) {
-      f.put(n, 'C${33 + 6 * k}', t.render(op.values));
+      f.put(n, 'C${33 + 6 * k}', t.render(op.values, choice: op.choice));
     }
     f.put(n, 'B${34 + 6 * k}', op.open);
     f.put(n, 'B${35 + 6 * k}', op.close);
