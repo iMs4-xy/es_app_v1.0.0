@@ -74,7 +74,6 @@ class AppHeader extends StatelessWidget {
   }
 }
 
-/// Header + scrolling, width-limited body used by every screen.
 class PageShell extends StatelessWidget {
   final String title;
   final String sub;
@@ -82,7 +81,7 @@ class PageShell extends StatelessWidget {
   final VoidCallback? onBack;
   final List<Widget> children;
   final double gap;
-  final Widget? footer; // pinned to the bottom of the screen
+  final Widget? footer; 
 
   const PageShell({
     super.key,
@@ -134,7 +133,6 @@ class PageShell extends StatelessWidget {
 
 enum FieldKind { text, time, date, number }
 
-/// Text box that is pale red while empty and pale green once something is typed.
 class ColorField extends StatefulWidget {
   final String label;
   final String value;
@@ -214,7 +212,6 @@ class _ColorFieldState extends State<ColorField> {
   }
 }
 
-/// kind: 0 = dark green, 1 = amber, 2 = outline
 class BigButton extends StatelessWidget {
   final String text;
   final VoidCallback? onTap;
@@ -322,7 +319,6 @@ class EntryCard extends StatelessWidget {
   }
 }
 
-/// Small label-less box used in the compact rows (white while empty, green once filled).
 class MiniField extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChanged;
