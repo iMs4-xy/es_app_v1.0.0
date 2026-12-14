@@ -14,15 +14,18 @@ List<String> _list(dynamic v, int n) {
   return out;
 }
 
-/// One pre-written wording from the template's appendix (an operation, a job or a misc entry).
 class Tpl {
   final String id;
   final String title;
   final String short;
   final bool side;
-  final bool choice; // asks Installed / Removed
+  final bool choice;
   final List<String> segs;
   final List<String> labels;
+  final String? fmt;
+  final List<String> dflt;
+  final List<int> multi;
+  final bool wlc;
 
   Tpl({
     required this.id,
@@ -32,6 +35,10 @@ class Tpl {
     required this.segs,
     required this.labels,
     this.choice = false,
+    this.fmt,
+    this.dflt = const [],
+    this.multi = const [],
+    this.wlc = false,
   });
 
   factory Tpl.fromJson(Map<String, dynamic> j) => Tpl(
@@ -40,11 +47,14 @@ class Tpl {
         short: (j['short'] ?? '') as String,
         side: (j['side'] ?? false) as bool,
         choice: (j['choice'] ?? false) as bool,
-        segs: List<String>.from(j['segs'] as List),
+        segs: List<String>.from((j['segs'] ?? []) as List),
         labels: List<String>.from(j['labels'] as List),
+        fmt: j['fmt'] as String?,
+        dflt: List<String>.from((j['dflt'] ?? []) as List),
+        multi: List<int>.from((j['multi'] ?? []) as List),
+        wlc: (j['wlc'] ?? false) as bool,
       );
 
-  /// Short job name for the entries list and the file name, e.g. "ATP REMOVAL".
   String shortFor(String pick) {
     if (choice && pick.isNotEmpty) {
       return short.replaceAll('INSTALLATION/REMOVAL', pick == 'REMOVED' ? 'REMOVAL' : 'INSTALLATION');
@@ -52,8 +62,18 @@ class Tpl {
     return short;
   }
 
-  /// Builds the text that goes into the Excel cell: the fixed wording with
-  /// each typed value placed after its label.
+  String _fmtText(List<String> values) {
+    return fmt!.replaceAllMapped(RegExp(r'\{(\d+)\}'), (mm) {
+      final i = int.parse(mm.group(1)!);
+      final raw = i < values.length ? values[i] : '';
+      final v = raw.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).join(', ');
+      if (v.isEmpty) {
+        return i < dflt.length ? dflt[i] : '';
+      }
+      return v;
+    });
+  }
+
   String render(List<String> values, {String sideChoice = '', String choice = ''}) {
     final b = StringBuffer();
     for (var i = 0; i < segs.length; i++) {
@@ -65,12 +85,11 @@ class Tpl {
         }
       }
     }
-    var t = b.toString().trimLeft();
+    var t = fmt != null ? _fmtText(values).trimLeft() : b.toString().trimLeft();
     if (sideChoice.isNotEmpty) {
       t = t.replaceAll('LH/RH', sideChoice);
     }
     if (choice.isNotEmpty) {
-      // Every "installed/removed" style phrase in the wording becomes the chosen one.
       final noun = choice == 'REMOVED' ? 'REMOVAL' : 'INSTALLATION';
       t = t
           .replaceAll(
@@ -91,6 +110,13 @@ class Templates {
   static List<Tpl> ops = [];
   static List<Tpl> jobs = [];
   static List<Tpl> misc = [];
+  static List<Tpl> wlcOps = [];
+  static List<Tpl> wlcJobs = [];
+
+  static List<Tpl> opsFor(bool w) => w ? [...wlcOps, otherOp] : ops;
+  static List<Tpl> jobsFor(bool w) => w ? wlcJobs : jobs;
+  static List<String> typesFor(bool w) =>
+      w ? servicingTypes.where((t) => !t.toUpperCase().startsWith('REFUEL')).toList() : servicingTypes;
 
   static final Tpl otherOp = Tpl(
     id: 'opOther',
@@ -115,10 +141,12 @@ class Templates {
     misc = (j['misc'] as List)
         .map((e) => Tpl.fromJson(e as Map<String, dynamic>))
         .toList();
+    wlcOps = ((j['wlcOps'] ?? []) as List).map((e) => Tpl.fromJson(e as Map<String, dynamic>)).toList();
+    wlcJobs = ((j['wlcJobs'] ?? []) as List).map((e) => Tpl.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   static Tpl? find(String id) {
-    for (final t in [...ops, ...jobs, ...misc]) {
+    for (final t in [...ops, ...jobs, ...misc, ...wlcOps, ...wlcJobs]) {
       if (t.id == id) {
         return t;
       }
@@ -132,7 +160,7 @@ class OpEntry {
   List<String> values;
   String open;
   String close;
-  String choice; // INSTALLED or REMOVED (LOX only)
+  String choice;
 
   OpEntry({this.tplId = '', List<String>? values, this.open = '', this.close = '', this.choice = ''})
       : values = values ?? [];
@@ -154,7 +182,7 @@ class JobEntry {
   String open;
   String close;
   String side;
-  String choice; // INSTALLED or REMOVED (tanks, ATP, CFT)
+  String choice;
 
   JobEntry(
       {this.tplId = '',
@@ -194,6 +222,8 @@ class Servicing {
   List<String> hrsTot;
   List<String> hrsDiff;
   List<OpEntry> ops;
+  bool wlc;
+  List<int> pairState;
 
   Servicing({
     this.type = '',
@@ -202,29 +232,29 @@ class Servicing {
     this.doneBy = '',
     this.fff = '',
     this.fffEnd = '',
+    this.wlc = false,
   })  : fuelSvc = List.filled(5, ''),
         fuelTot = List.filled(5, ''),
         oilSvc = List.filled(6, ''),
         oilTot = List.filled(6, ''),
         hrsTot = List.filled(5, ''),
         hrsDiff = List.filled(5, ''),
+        pairState = [-1, -1],
         ops = [] {
-    oilTot[4] = '100'; // H70 total is normally 100
+    if (!wlc) {
+      oilTot[4] = '100';
+    }
   }
 
   bool get isOthers => type.toUpperCase().startsWith('OTHERS');
 
   bool get isRefuel => type.trim().toUpperCase().startsWith('REFUEL');
 
-  /// NOSE, LH and RH (tire pressures) are only checked on a BF or a WAI.
   bool get showTires {
     final t = type.trim().toUpperCase();
     return t == 'BF' || t == 'WAI';
   }
 
-  /// For refuelling/defuelling: compares TOTAL with SVC in each fuel box.
-  /// Total equal to or more than SVC in any box = REFUELING, otherwise a lower total = DEFUELING.
-  /// Nothing comparable entered yet = the combined label.
   String get refuelWord {
     var refuel = false;
     var defuel = false;
@@ -245,10 +275,8 @@ class Servicing {
     return 'REFUELING / DEFUELING';
   }
 
-  /// The type as shown in the entries list, the file name and the sheet.
   String get typeLabel => isRefuel ? refuelWord : type.trim();
 
-  /// Short name used in the file name.
   String get shortName {
     if (isOthers) {
       return specify.trim().isNotEmpty ? specify.trim() : 'OTHERS';
@@ -263,6 +291,8 @@ class Servicing {
         'doneBy': doneBy,
         'fff': fff,
         'fffEnd': fffEnd,
+        'wlc': wlc,
+        'ps': pairState,
         'fuelSvc': fuelSvc,
         'fuelTot': fuelTot,
         'oilSvc': oilSvc,
@@ -280,6 +310,7 @@ class Servicing {
       doneBy: (j['doneBy'] ?? '') as String,
       fff: (j['fff'] ?? '') as String,
       fffEnd: (j['fffEnd'] ?? '') as String,
+      wlc: (j['wlc'] ?? false) as bool,
     );
     s.fuelSvc = _list(j['fuelSvc'], 5);
     s.fuelTot = _list(j['fuelTot'], 5);
@@ -287,6 +318,10 @@ class Servicing {
     s.oilTot = _list(j['oilTot'], 6);
     s.hrsTot = _list(j['hrsTot'], 5);
     s.hrsDiff = _list(j['hrsDiff'], 5);
+    final ps = j['ps'];
+    if (ps is List && ps.length == 2) {
+      s.pairState = [(ps[0] as num).toInt(), (ps[1] as num).toInt()];
+    }
     s.ops = ((j['ops'] ?? []) as List)
         .map((e) => OpEntry.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -300,8 +335,9 @@ class Jet {
   String date;
   List<Servicing> servicings;
   List<JobEntry> jobs;
+  String role;
 
-  Jet({required this.id, this.tail = '', this.date = ''})
+  Jet({required this.id, this.tail = '', this.date = '', this.role = 'FLC'})
       : servicings = [],
         jobs = [];
 
@@ -309,6 +345,7 @@ class Jet {
         'id': id,
         'tail': tail,
         'date': date,
+        'role': role,
         'servicings': servicings.map((e) => e.toJson()).toList(),
         'jobs': jobs.map((e) => e.toJson()).toList(),
       };
@@ -318,6 +355,7 @@ class Jet {
       id: j['id'] as String,
       tail: (j['tail'] ?? '') as String,
       date: (j['date'] ?? '') as String,
+      role: (j['role'] ?? 'FLC') as String,
     );
     jet.servicings = ((j['servicings'] ?? []) as List)
         .map((e) => Servicing.fromJson(e as Map<String, dynamic>))
@@ -328,7 +366,6 @@ class Jet {
     return jet;
   }
 
-  /// Short job names for the file name, e.g. "NOSE TIRE CHANGE".
   List<String> get jobNames {
     final out = <String>[];
     for (final e in jobs) {
@@ -345,7 +382,6 @@ class Jet {
     return out;
   }
 
-  /// File name in the form "221225 - 696 BF, NOSE TIRE CHANGE.xlsx".
   String get fileName {
     final parts = <String>[];
     for (final s in servicings) {
@@ -359,7 +395,10 @@ class Jet {
         parts.add(n);
       }
     }
-    final head = [date.trim(), tail.trim()].where((e) => e.isNotEmpty).join(' - ');
+    var head = [date.trim(), tail.trim()].where((e) => e.isNotEmpty).join(' - ');
+    if (role == 'WLC') {
+      head = head.isEmpty ? 'WPN' : '$head WPN';
+    }
     var name = head;
     if (parts.isNotEmpty) {
       name = name.isEmpty ? parts.join(', ') : '$name ${parts.join(', ')}';

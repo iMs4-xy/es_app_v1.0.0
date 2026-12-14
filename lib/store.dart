@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 
-/// Keeps rank/name and the in-progress jet files on the device (works offline).
 class Store extends ChangeNotifier {
   Store._();
   static final Store instance = Store._();
@@ -12,6 +11,13 @@ class Store extends ChangeNotifier {
   String rank = '';
   String name = '';
   bool setupDone = false;
+  String role = 'FLC';
+  Set<String> seen = {};
+  final ValueNotifier<String> themeMode = ValueNotifier<String>('system');
+  final ValueNotifier<int> flyFreq = ValueNotifier<int>(1);
+
+  bool get isWlc => role == 'WLC';
+  List<Jet> get myJets => jets.where((j) => j.role == role).toList();
   List<Jet> jets = [];
 
   String get who => '$rank $name'.trim();
@@ -22,6 +28,10 @@ class Store extends ChangeNotifier {
     rank = _p.getString('rank') ?? '';
     name = _p.getString('name') ?? '';
     setupDone = _p.getBool('setupDone') ?? false;
+    role = _p.getString('role') ?? 'FLC';
+    seen = (_p.getStringList('seen') ?? <String>[]).toSet();
+    themeMode.value = _p.getString('themeMode') ?? 'system';
+    flyFreq.value = (_p.getInt('flyFreq') ?? 1).clamp(0, 4).toInt();
     final raw = _p.getString('jets');
     if (raw != null) {
       try {
@@ -34,9 +44,13 @@ class Store extends ChangeNotifier {
     }
   }
 
-  Future<void> saveProfile(String r, String n) async {
+  Future<void> saveProfile(String r, String n, {String? roleName}) async {
     rank = r.trim();
     name = n.trim();
+    if (roleName != null) {
+      role = roleName;
+      await _p.setString('role', role);
+    }
     setupDone = true;
     await _p.setString('rank', rank);
     await _p.setString('name', name);
@@ -44,12 +58,27 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  void markSeen(String id) {
+    if (seen.add(id)) {
+      _p.setStringList('seen', seen.toList());
+    }
+  }
+
+  Future<void> setTheme(String mode) async {
+    themeMode.value = mode;
+    await _p.setString('themeMode', mode);
+  }
+
+  Future<void> setFlyFreq(int v) async {
+    flyFreq.value = v;
+    await _p.setInt('flyFreq', v);
+  }
+
   Future<void> persist() async {
     await _p.setString('jets', jsonEncode(jets.map((e) => e.toJson()).toList()));
     notifyListeners();
   }
 
-  /// Today's date as DDMMYY, e.g. 221225.
   String todayCode() {
     final d = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
@@ -57,7 +86,7 @@ class Store extends ChangeNotifier {
   }
 
   Jet newJet() {
-    final j = Jet(id: DateTime.now().microsecondsSinceEpoch.toString(), date: todayCode());
+    final j = Jet(id: DateTime.now().microsecondsSinceEpoch.toString(), date: todayCode(), role: role);
     jets.add(j);
     persist();
     return j;

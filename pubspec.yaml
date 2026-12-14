@@ -25,6 +25,8 @@ flutter:
     - assets/template.xlsx
     - assets/templates.json
     - assets/logo.png
+    - assets/logo_es.png
+    - assets/jet.png
   fonts:
     - family: Barlow
       fonts:
