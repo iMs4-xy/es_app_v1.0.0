@@ -1,4 +1,4 @@
-# FLC ES
+# F16 ES
 
 An offline app for Android and Windows that fills in the daily **ES** Excel form for you. Instead of clicking through cells, you type what was done into the app and it gives you the finished spreadsheet, named and ready to send to the es chat.
 
@@ -20,17 +20,17 @@ An offline app for Android and Windows that fills in the daily **ES** Excel form
 
 ## What it does
 
-- Works for **FLC only**. There are no WLC inputs for now (bums)
 - Runs on **Android and Windows** from one codebase (built with Flutter).
-- Does not work on **IOS**, I cba 
-- Works **fully offline**. No login, no account, no internet.
+- Does not work on **IOS**, I cba (not good enough)
+- Works **fully offline**. 
 - Remembers your **rank and name** and fills them into every form automatically.
 - Builds **one Excel file per jet**. One file can hold several servicings and jobs for that jet.
 - Saves the finished `.xlsx` to your device.
+- Full offline renders it impossible to leak information (unless your whole phone gets taken over)
 
 ## How to use it
 
-1. **First launch:** enter your rank and name once. You can change them later in **Settings**.
+1. **First launch:** enter your rank and name once. Choose your role, **FLC** or **WLC**
 2. **Home:** tap **Create ES** to start a file for a jet. Files you haven't finished appear under *In progress*, so you can have several jets open at once and come back to them.
 3. **Jet screen:** enter the **tail** and **date** (the date autofills, in `DDMMYY`). The file name shows at the top and updates as you add entries.
 4. **Add entries:**
@@ -38,10 +38,8 @@ An offline app for Android and Windows that fills in the daily **ES** Excel form
    - **Add job** adds a job or a misc entry.
    - Tap any entry to edit it, or use the bin icon to delete it.
 5. **Finish and save:** choose where to save the Excel file.
+6. **Settings:** Choose between Light/Dark Mode, Change your name/rank, Change your Role, Change Background Cosmetics
 
-### Field colours
-
-Every field is **pale red when empty** and **pale green once something is typed**. You dont need to fill every field, but you can see which fields are empty easier.
 
 ## What gets filled in
 
@@ -56,35 +54,13 @@ Every field is **pale red when empty** and **pale green once something is typed*
 | Hours and landings | AFH, EFT, JFS, LANDING, ARREST: **TOTAL** and **DIFFERENCE** each |
 | Servicings | Pick from the list, fill the blanks in its wording, add open and close times |
 
-Servicing types: BF, WAI, TR, PTR, QTR, AF, POPR, REFUELING / DEFUELING, CONFI, and OTHERS (with a box to specify).
-
-Servicing you can pick from: JFS pneumatic, alternate landing gear/arrestor hook pneumatic, engine oil, hydraulic system A/B pneumatic, hydraulic system A/B fluid, nose tire, LH main wheel tire, RH main wheel tire, LOX, and an *Other* option for your own wording.
-
 All numbers are typed by you. The app does not calculate totals or differences.
 
 ### Jobs
 
 Pick a job and the app asks only for the blanks in its wording (next due, tradesman, supervisor, serial numbers and so on), plus open and close times.
 
-- 30D canopy polish
-- 60D EPU pellet replacement
-- 50 hourly throttle grip inspection
-- 370 gal tank installation and removal
-- 120D aircraft wash
-- ATP installation and removal
-- Nose bumper pad change
-- Nose tire change
-- LH/RH main tire change (you choose LH or RH)
-- 300 gal centreline tank installation and removal
-- CFT installation/removal
-
-Misc entries: ADDL, limitation, four defect types (found before or after flight, by the pilot or by the service maintenance crew), and a general Section 6 entry.
-
 **Tradesman and supervisor are typed each time.** TMDE values are left blank, no one cares about that anyways LOL.
-
-### Not included
-
-Stations, armed by, arming time, and everything in the WLC columns are left empty. If WLCs are interested in something similar, please go do it yourself.
 
 ## The output file
 
